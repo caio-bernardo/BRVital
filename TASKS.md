@@ -4,7 +4,7 @@ Referências: `RFC.md` v0.2.0, `CLAUDE.md` e `DESIGN.md`.
 
 ## Estado da entrega
 
-**Alfa local sintética executável. Não é o MDP produtivo da RFC.** A emissão termina no HAPI, não em uma fila hospitalar real. Produção permanece bloqueada no código.
+**Alfa local apresentável (ADR 0003). Não é o MDP produtivo da RFC.** A emissão termina no HAPI, não em uma fila hospitalar real. Produção permanece bloqueada no código.
 
 - [x] Ler requisitos, histórias, arquitetura, invariantes e estilos.
 - [x] Aplicar precedência da RFC: sem IA/LLM, chat, mapa embutido ou perfil de saúde salvo.
@@ -35,7 +35,7 @@ Referências: `RFC.md` v0.2.0, `CLAUDE.md` e `DESIGN.md`.
 - [x] OTP **local** persistido, uso único, expiração, cooldown, limite de solicitações e tentativas.
 - [x] Token com expiração, autenticação e autorização por titularidade.
 - [x] Cadastro cifrado por coluna em `identity`, HMAC independente para buscas e OTP; logs sem PII.
-- [x] Cadastro adulto com nome, documento e nascimento; validação de formato no modo sintético.
+- [x] Cadastro só com nome (ADR 0003); maioridade declarada no consentimento de triagem. Documento e nascimento seguem opcionais na API.
 - [x] Consentimentos separados e versionados; recusar compartilhamento não impede triagem.
 - [x] Revogação auditada e aplicada no servidor.
 - [x] Acesso sintético explícito e bloqueio de produção.
@@ -65,8 +65,10 @@ Referências: `RFC.md` v0.2.0, `CLAUDE.md` e `DESIGN.md`.
 - [x] Verificação do HAPI a cada busca; unidade indisponível não aparece em nova resposta.
 - [x] Localização aproximada ou busca textual local por Centro, Sé e CEP 01001-000.
 - [x] Distância sem inventar ETA; espera nula quando não há fonte confiável.
-- [ ] Geocodificação de bairros/CEP fora do catálogo local.
-- [ ] Google Routes, cache de 3 minutos e horário de funcionamento na chegada para unidades não 24h.
+- [x] Adaptadores opcionais Google Geocoding (município de São Paulo) e Routes, chave somente no backend, até 10 candidatas e cache limitado de 3 minutos; timeout e fallback sem inventar ETA.
+- [x] Tela de trajeto com distância/ETA opcional e navegação externa Google Maps sem chave; destino fictício sinalizado.
+- [ ] Validar Geocoding/Routes com chave Google real, restrições de chave, cotas/custos e política de privacidade do piloto.
+- [ ] Considerar horário de funcionamento na chegada para unidades não 24h (catálogo atual somente 24h).
 - [ ] Fonte real de capacidade/espera e monitoração contínua do conector com SLA de 1 minuto.
 
 ### US-06 e US-08 — Emissão e integração; S-08
@@ -92,6 +94,8 @@ Referências: `RFC.md` v0.2.0, `CLAUDE.md` e `DESIGN.md`.
 - [x] Expiração sintética enfileira cancelamento e aguarda confirmação do HAPI.
 - [x] Código, estado, validade, unidade, resumo, navegação externa e cancelamento na interface.
 - [x] Regras públicas de transição e tratamento de estados inválidos.
+- [x] Ação explícita no app para concluir atendimento fictício: titular, unidade sintética, senha ativa sem cancelamento pendente, confirmação Encounter finished no HAPI e transição attended auditada/idempotente, sem modificar laudo ou outcome clínico.
+- [x] Testes de conclusão concorrente, bloqueio por titularidade/estado/ambiente, falha externa e recuperação após perda de resposta.
 - [ ] Push FCM/APNs e revalidação ao retornar do segundo plano em dispositivo real.
 - [ ] Validade produtiva baseada em chegada estimada e janela homologada. Sem ETA, o modo sintético usa a janela a partir da emissão.
 
@@ -123,7 +127,7 @@ Referências: `RFC.md` v0.2.0, `CLAUDE.md` e `DESIGN.md`.
 
 ## Interface e acessibilidade
 
-- [x] Tokens Bodoni Moda/Figtree locais, vinho `#5A1E16`, verde `#45B08C`, névoa `#F7F9F7`, branco e texto `#2A2524`.
+- [x] Tokens Bricolage Grotesque/Figtree locais, verde `#45B08C`, vinho `#5A1E16`, creme `#FBE4BA`, névoa `#F3F6F4`, branco e texto `#2A2524`.
 - [x] Coluna única até 420 px, bordas vinho, sem sombras/gradientes ou funcionalidades fora da RFC.
 - [x] Texto escuro sobre verde para contraste; urgência em cor e texto; rótulos, alvos grandes, foco web e aviso sintético.
 - [x] Estados de rede, localização, vazio, erro de emissão, cancelamento pendente e expiração.
@@ -142,10 +146,24 @@ Referências: `RFC.md` v0.2.0, `CLAUDE.md` e `DESIGN.md`.
 - [ ] Hospital piloto, credenciais/certificados e comprovação de senha na fila real.
 - [ ] RIPD, DPO, políticas, enquadramento SaMD e aprovações clínica/regulatória.
 
+## Alfa apresentável (ADR 0003)
+
+- [x] Acesso anônimo por aparelho, sem celular; rotas de OTP mantidas e testadas.
+- [x] Sinal de alerta gera laudo de urgência 1 e segue para hospital e senha.
+- [x] Regras `adulto-geral-0.3.0` com seis queixas reais; testes cobrem 100% dos alertas.
+- [x] Seed com seis hospitais reais de São Paulo; `GET /v1/facilities` público.
+- [x] Senha curta (três letras e três dígitos) e posição na fila.
+- [x] App recomposto: cabeçalho, pílulas, múltipla escolha, mapa por tiles, canhoto com posição.
+- [x] Painel com escolha do hospital no acesso local e fila ordenada por urgência.
+- [ ] Validação e aprovação clínica das regras; decisão sobre a volta da tela do 192.
+- [ ] Provedor de tiles contratado para volume real (`EXPO_PUBLIC_MAP_TILES`).
+- [ ] Teste do mapa e da localização em aparelho Android/iOS.
+
 ## Validação local registrada
 
-- [x] 48 testes de domínio, gateway e interfaces.
-- [x] 13 testes de integração HTTP/PostgreSQL/HAPI.
+- [x] 73 testes de domínio, gateway, rotas e interfaces.
+- [x] 17 testes de integração HTTP/PostgreSQL/HAPI.
+- [x] Fluxo do paciente e painel percorridos no Chromium contra o ambiente local.
 - [x] Domínio com 100% de linhas, branches, funções e statements; não é cobertura integral da aplicação nem validação clínica.
 - [x] Typecheck e ESLint de todos os workspaces.
 - [x] Build da API, painel e exportações web/Android Expo.

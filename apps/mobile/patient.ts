@@ -5,10 +5,9 @@ export interface PrivateStorage {
   set(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
 }
-export type SessionScreen = "questionnaire" | "emergency" | "report";
+export type SessionScreen = "questionnaire" | "report";
+/** Sinal de alerta também termina em laudo (urgência máxima), nunca em tela à parte. */
 export function sessionScreen(session: Session): SessionScreen {
-  if (session.status === "emergency" || session.outcome === "EMERGENCY")
-    return "emergency";
   return session.status === "completed" ? "report" : "questionnaire";
 }
 

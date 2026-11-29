@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import { z } from 'zod';
 
 const environment = z.object({
@@ -8,6 +8,7 @@ const environment = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:8081,http://localhost:5173'),
   LOCAL_STAFF_ENABLED: z.enum(['true', 'false']).default('false'),
   COGNITO_ISSUER: z.string().optional(), COGNITO_CLIENT_ID: z.string().optional(),
+  GOOGLE_MAPS_API_KEY: z.string().trim().optional(),
 });
 export type Config = z.infer<typeof environment>;
 export function readConfig(): Config {

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import logo from "../../logo-brvital.png";
 import {
   createApi,
-  syntheticWarning,
+  specialtyLabels,
   urgencyLabels,
+  type Facility,
   type PanelEntry,
   type Urgency,
 } from "@brvital/contracts";
@@ -16,6 +18,13 @@ import {
 } from "./auth";
 
 const baseUrl = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const specialties = (codes: string[]) =>
+  codes.map((code) => specialtyLabels[code] ?? code).join(", ");
+const hour = (value: string) =>
+  new Date(value).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 const localApi = ["localhost", "127.0.0.1", "[::1]"].includes(
   new URL(baseUrl).hostname,
 );
@@ -41,6 +50,11 @@ export default function App({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [hospitals, setHospitals] = useState<Facility[]>([]);
+  const [hospitalId, setHospitalId] = useState("");
+  const [hospitalName, setHospitalName] = useState(
+    () => sessionStorage.getItem("brvital.staffHospital") ?? "",
+  );
   const config = useMemo(configuredOAuth, []);
   const acting = useRef(false);
   const run = useCallback(async (action: () => Promise<void>) => {
@@ -80,6 +94,18 @@ export default function App({
     });
     // O callback OAuth é consumido apenas uma vez.
   }, [config, run]);
+  const localAccess = development && localApi;
+  useEffect(() => {
+    if (token || !localAccess) return;
+    // Lista pública de hospitais, usada só para escolher a unidade no acesso local.
+    api.facilities().then(
+      (list) => {
+        setHospitals(list);
+        setHospitalId((current) => current || (list[0]?.facilityId ?? ""));
+      },
+      () => setHospitals([]),
+    );
+  }, [api, token, localAccess]);
   useEffect(() => {
     if (!token) return;
     let disposed = false;
@@ -109,14 +135,62 @@ export default function App({
     };
   }, [api, token]);
 
+  // Mais urgente primeiro; em empate, quem fez a pré-triagem antes.
+  const queue = [...entries].sort(
+    (a, b) =>
+      a.report.urgencyLevel - b.report.urgencyLevel ||
+      a.report.createdAt.localeCompare(b.report.createdAt),
+  );
+
   return (
     <main>
       <header>
-        <p>BR Vital · equipe hospitalar</p>
-        <h1>Fila de pré-triagens</h1>
-        <p>A classificação da unidade sempre prevalece.</p>
+        <div className="brand">
+          <img src={logo} alt="BR Vital" width={54} height={32} />
+          <span aria-hidden="true">BR Vital</span>
+          <span className="chip">{hospitalName || "Equipe de triagem"}</span>
+        </div>
+        {token && (
+          <nav aria-label="Ações da conta">
+            <button
+              className="small"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  setEntries(await api.panelQueue());
+                  setLoaded(true);
+                })
+              }
+            >
+              Atualizar fila
+            </button>
+            <button
+              className="small quiet"
+              disabled={busy}
+              onClick={() => {
+                clearToken();
+                sessionStorage.removeItem("brvital.staffHospital");
+                setHospitalName("");
+                setToken(null);
+                setEntries([]);
+                setSelected(null);
+                setLoaded(false);
+                setError("");
+                setNotice("");
+              }}
+            >
+              Sair da conta
+            </button>
+          </nav>
+        )}
       </header>
-      <aside className="notice">{syntheticWarning}</aside>
+      <div className="intro">
+        <h1>Fila de pré-triagens</h1>
+        <p>
+          Pacientes a caminho, do mais urgente ao menos urgente. A classificação
+          do hospital sempre prevalece.
+        </p>
+      </div>
       {error && (
         <div role="alert" className="error">
           {error}
@@ -124,9 +198,9 @@ export default function App({
       )}
       {notice && <p role="status">{notice}</p>}
       {!token ? (
-        <section aria-label="Acesso da equipe">
+        <section className="card login" aria-label="Acesso da equipe">
           <h2>Acesso da equipe</h2>
-          <p>Entre com a conta autorizada do hospital.</p>
+          {config && <p>Entre com a conta autorizada do hospital.</p>}
           {config ? (
             <button
               className="action"
@@ -136,48 +210,63 @@ export default function App({
               Entrar com Cognito
             </button>
           ) : (
-            <p>
-              O Cognito não está configurado. Defina domínio, identificador
-              público do cliente e URL de retorno.
-            </p>
-          )}
-          {development && localApi && (
-            <>
+            !localAccess && (
               <p>
-                Acesso local exclusivo para dados sintéticos. Não utiliza uma
-                conta hospitalar real.
+                O Cognito não está configurado. Defina domínio, identificador
+                público do cliente e URL de retorno.
               </p>
+            )
+          )}
+          {localAccess && (
+            <div className="divider">
+              <label htmlFor="hospital">Hospital</label>
+              <select
+                id="hospital"
+                value={hospitalId}
+                onChange={(event) => setHospitalId(event.target.value)}
+                disabled={busy || !hospitals.length}
+              >
+                {!hospitals.length && <option value="">Hospital padrão</option>}
+                {hospitals.map((item) => (
+                  <option key={item.facilityId} value={item.facilityId}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
               <button
+                className={config ? undefined : "action"}
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    const response = await fetch(
-                      `${baseUrl.replace(/\/$/, "")}/v1/auth/development-staff`,
-                      {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: "{}",
-                      },
-                    );
-                    if (!response.ok)
+                    let result: { accessToken?: string };
+                    try {
+                      result = await api.staffLogin(hospitalId || undefined);
+                    } catch {
                       throw new Error(
-                        "A API não autorizou o acesso sintético. Confira o modo de demonstração do servidor.",
+                        "A API não autorizou o acesso local. Confira a configuração do servidor.",
                       );
-                    const result = (await response.json()) as {
-                      accessToken?: string;
-                    };
+                    }
                     if (!result.accessToken)
                       throw new Error(
                         "A API não retornou credencial da equipe.",
                       );
+                    const name =
+                      hospitals.find((item) => item.facilityId === hospitalId)
+                        ?.name ?? "";
+                    sessionStorage.setItem("brvital.staffHospital", name);
+                    setHospitalName(name);
                     saveToken(result.accessToken);
                     setToken(result.accessToken);
                   })
                 }
               >
-                Entrar na demonstração sintética
+                Entrar como equipe de triagem
               </button>
-            </>
+              <p className="muted">
+                Acesso local, sem conta do hospital. Disponível só fora de
+                produção.
+              </p>
+            </div>
           )}
           <p className="muted">
             A credencial fica apenas nesta aba. Feche-a ou saia ao terminar. Não
@@ -186,71 +275,77 @@ export default function App({
         </section>
       ) : (
         <>
-          <button
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                setEntries(await api.panelQueue());
-                setLoaded(true);
-              })
-            }
-          >
-            Atualizar fila
-          </button>
           {!loaded && <p role="status">Carregando a fila…</p>}
           {loaded && entries.length === 0 && (
             <p>Nenhuma pré-triagem na fila desta unidade.</p>
           )}
           {!selected ? (
-            entries.map((entry) => (
-              <article key={entry.ticket.id}>
-                <h2>
-                  Senha {entry.ticket.displayCode ?? "aguardando confirmação"}
-                </h2>
-                <p className="urgency" data-level={entry.report.urgencyLevel}>
-                  {urgencyLabels[entry.report.urgencyLevel]}
-                </p>
-                <p>{entry.report.specialties.join(", ")}</p>
-                <button
-                  onClick={() => {
-                    setSelected(entry);
-                    setUrgency("");
-                    setDisposition("");
-                    setNotice("");
-                  }}
-                  aria-label={`Abrir laudo ${entry.ticket.displayCode ?? entry.ticket.id}`}
-                >
-                  Abrir laudo {entry.ticket.displayCode ?? "sem código"}
-                </button>
-              </article>
-            ))
+            <ol className="queue">
+              {queue.map((entry) => (
+                <li className="card" key={entry.ticket.id}>
+                  <p className="urgency" data-level={entry.report.urgencyLevel}>
+                    {urgencyLabels[entry.report.urgencyLevel]}
+                  </p>
+                  <h2 className="code">
+                    {entry.ticket.displayCode ?? "aguardando"}
+                  </h2>
+                  <p>
+                    {specialties(entry.report.specialties)}
+                    <small>Pré-triagem às {hour(entry.report.createdAt)}</small>
+                  </p>
+                  <button
+                    onClick={() => {
+                      setSelected(entry);
+                      setUrgency("");
+                      setDisposition("");
+                      setNotice("");
+                    }}
+                    aria-label={`Abrir laudo ${entry.ticket.displayCode ?? entry.ticket.id}`}
+                  >
+                    Abrir laudo
+                  </button>
+                </li>
+              ))}
+            </ol>
           ) : (
-            <section aria-label="Laudo e classificação">
-              <button disabled={busy} onClick={() => setSelected(null)}>
+            <section className="detail" aria-label="Laudo e classificação">
+              <button
+                className="small"
+                disabled={busy}
+                onClick={() => setSelected(null)}
+              >
                 Voltar à fila
               </button>
-              <h2>
-                Laudo da senha {selected.ticket.displayCode ?? "pendente"}
-              </h2>
-              <p className="urgency" data-level={selected.report.urgencyLevel}>
-                Pré-triagem: {urgencyLabels[selected.report.urgencyLevel]}
-              </p>
-              <p>Especialidades: {selected.report.specialties.join(", ")}</p>
-              <ul>
-                {selected.report.explanation.map((reason, index) => (
-                  <li key={index}>{reason}</li>
-                ))}
-              </ul>
-              <p>Não é diagnóstico. Reavalie o paciente presencialmente.</p>
-              <details>
-                <summary>Rastreabilidade do laudo</summary>
-                <p>Regras: {selected.report.rulesetVersion}</p>
-                <p>SHA-256: {selected.report.contentHash}</p>
-                <p>
-                  {new Date(selected.report.createdAt).toLocaleString("pt-BR")}
+              <div className="card report">
+                <h2>
+                  Laudo da senha {selected.ticket.displayCode ?? "pendente"}
+                </h2>
+                <p
+                  className="urgency"
+                  data-level={selected.report.urgencyLevel}
+                >
+                  Pré-triagem: {urgencyLabels[selected.report.urgencyLevel]}
                 </p>
-              </details>
+                <p>Atendimento indicado: {specialties(selected.report.specialties)}</p>
+                <ul>
+                  {selected.report.explanation.map((reason, index) => (
+                    <li key={index}>{reason}</li>
+                  ))}
+                </ul>
+                <p>Não é diagnóstico. Reavalie o paciente presencialmente.</p>
+                <details>
+                  <summary>Rastreabilidade do laudo</summary>
+                  <p>Regras: {selected.report.rulesetVersion}</p>
+                  <p>SHA-256: {selected.report.contentHash}</p>
+                  <p>
+                    {new Date(selected.report.createdAt).toLocaleString(
+                      "pt-BR",
+                    )}
+                  </p>
+                </details>
+              </div>
               <form
+                className="card"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void run(async () => {
@@ -312,20 +407,6 @@ export default function App({
               </form>
             </section>
           )}
-          <button
-            disabled={busy}
-            onClick={() => {
-              clearToken();
-              setToken(null);
-              setEntries([]);
-              setSelected(null);
-              setLoaded(false);
-              setError("");
-              setNotice("");
-            }}
-          >
-            Sair da conta
-          </button>
         </>
       )}
       <footer>

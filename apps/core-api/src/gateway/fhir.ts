@@ -84,18 +84,23 @@ function decrypt(value: Buffer | null, key: Buffer): string | undefined {
 }
 
 export const identifierSystem = (type: string): string => `urn:brvital:idempotency:${type}`;
-export const syntheticCode = (id: string): string => `DEMO-${id.toUpperCase()}`;
-const syntheticTag = { system: 'urn:brvital:ambiente', code: 'synthetic', display: 'Demonstração sintética — sem fila real' };
+/** Código curto exibido ao paciente: três letras e três dígitos derivados do id da senha. Letras ambíguas (I, O) ficam de fora. */
+export function syntheticCode(id: string): string {
+  const hash = createHash('sha256').update(id.toLowerCase()).digest();
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  return [0, 1, 2].map(index => letters[hash[index]! % letters.length]).join('') + String(hash.readUInt16BE(3) % 1000).padStart(3, '0');
+}
+const syntheticTag = { system: 'urn:brvital:ambiente', code: 'synthetic', display: 'Ambiente de testes' };
 
 async function reportPdf(data: DispatchData): Promise<Buffer> {
   const pdf = await PDFDocument.create();
   pdf.setCreationDate(data.created_at);
   pdf.setModificationDate(data.created_at);
-  pdf.setTitle('Pré-triagem sintética BRVital — não é diagnóstico');
+  pdf.setTitle('Pré-triagem BR Vital — não é diagnóstico');
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   let page = pdf.addPage();
   let y = page.getHeight() - 45;
-  const lines = ['DEMONSTRAÇÃO SINTÉTICA — SEM VALIDADE CLÍNICA', 'Não é diagnóstico. A triagem do hospital sempre prevalece.',
+  const lines = ['Pré-triagem BR Vital', 'Não é diagnóstico. A triagem do hospital sempre prevalece.',
     `Urgência de pré-triagem: ${data.urgency_level}`, `Regras: ${data.ruleset_version}`,
     `SHA-256 do laudo: ${data.content_hash.toString('hex')}`, ...data.explanation];
   for (const line of lines) {
@@ -139,7 +144,7 @@ export async function buildBundle(data: DispatchData, key: Buffer): Promise<Bund
   };
   const observation: Observation = {
     resourceType: 'Observation', meta: { tag: [syntheticTag] }, identifier: identifier('Observation'), status: 'final',
-    code: { coding: [{ system: 'urn:brvital:pre-triage', code: 'urgency', display: 'Urgência de pré-triagem sintética' }] },
+    code: { coding: [{ system: 'urn:brvital:pre-triage', code: 'urgency', display: 'Urgência de pré-triagem' }] },
     subject: { reference: fullUrl('Patient') }, encounter: { reference: fullUrl('Encounter') },
     effectiveDateTime: data.created_at.toISOString(), valueInteger: data.urgency_level,
     note: [{ text: `Regras ${data.ruleset_version}. Não é diagnóstico; classificação hospitalar prevalece.` }],
@@ -153,7 +158,7 @@ export async function buildBundle(data: DispatchData, key: Buffer): Promise<Bund
       { url: 'urn:brvital:report-sha256', valueString: data.content_hash.toString('hex') },
       { url: 'urn:brvital:pdf-sha256', valueString: createHash('sha256').update(bytes).digest('hex') },
     ],
-    content: [{ attachment: { contentType: 'application/pdf', title: 'Laudo sintético de pré-triagem',
+    content: [{ attachment: { contentType: 'application/pdf', title: 'Laudo de pré-triagem',
       data: bytes.toString('base64'), size: bytes.length,
       // FHIR R4 define Attachment.hash como SHA-1; SHA-256 está na extensão acima.
       hash: createHash('sha1').update(bytes).digest('base64') } }],
@@ -214,6 +219,38 @@ export async function confirmBundle(base: string, result: unknown, data: Dispatc
     throw new GatewayError('FHIR_SENHA_SINTETICA_NAO_CONFIRMADA', true);
   }
   return { externalRef: `Encounter/${encounter.id}`, displayCode: code };
+}
+
+export interface SyntheticAttendance {
+  externalRef: string; idempotencyKey: string; ticketId: string; facilityId: string; displayCode: string;
+}
+
+/** Conclusão de demonstração; não registra classificação nem desfecho clínico. */
+export async function finishSyntheticEncounter(base: string, data: SyntheticAttendance, timeout: number): Promise<void> {
+  assertSynthetic();
+  localBase(base);
+  if (!/^Encounter\/[A-Za-z0-9.-]{1,64}$/.test(data.externalRef)) throw new GatewayError('FHIR_REFERENCIA_INVALIDA');
+  const verify = (value: unknown): Encounter => {
+    const resource = verifiedResource(value, 'Encounter', data.idempotencyKey) as Encounter;
+    const tags = resource.meta?.tag;
+    if (resource.id !== data.externalRef.slice('Encounter/'.length)
+      || data.displayCode !== syntheticCode(data.ticketId)
+      || !resource.identifier?.some(item => item.system === 'urn:brvital:synthetic-ticket' && item.value === data.displayCode)
+      || !Array.isArray(tags) || !tags.some(tag => tag && tag.system === 'urn:brvital:ambiente' && tag.code === 'synthetic')
+      || resource.serviceProvider?.identifier?.system !== 'urn:brvital:facility'
+      || resource.serviceProvider.identifier.value !== data.facilityId) {
+      throw new GatewayError('FHIR_ATENDIMENTO_SINTETICO_NAO_CONFIRMADO', true);
+    }
+    return resource;
+  };
+  const resource = verify(await sendFhir(base, undefined, timeout, '/' + data.externalRef, 'GET'));
+  // Permite retomar após confirmação remota seguida de rollback/perda da resposta local.
+  if (resource.status === 'finished') return;
+  if (!['planned', 'arrived', 'in-progress'].includes(resource.status)) throw new GatewayError('ATENDIMENTO_ESTADO_EXTERNO_INCOMPATIVEL');
+  const version = resource.meta?.versionId;
+  if (typeof version !== 'string' || !/^[A-Za-z0-9.-]{1,64}$/.test(version)) throw new GatewayError('FHIR_VERSAO_AUSENTE', true);
+  const confirmed = verify(await sendFhir(base, { ...resource, status: 'finished' }, timeout, '/' + data.externalRef, 'PUT', version));
+  if (confirmed.status !== 'finished') throw new GatewayError('ATENDIMENTO_NAO_CONFIRMADO', true);
 }
 
 export async function cancelEncounter(base: string, externalRef: string, idempotencyKey: string, timeout: number): Promise<void> {

@@ -2,14 +2,14 @@ import { expect, test, vi } from "vitest";
 import { createPatient, createTokenSession } from "./patient";
 import type { Api, Session } from "@brvital/contracts";
 
-test("retoma sessão salva pela API e mantém alerta de emergência como único destino", async () => {
+test("retoma sessão encerrada por sinal de alerta direto no laudo", async () => {
   const emergency: Session = {
     sessionId: "session-1",
-    answers: { alarm: "yes" },
-    status: "emergency",
+    answers: { alerta_peito: "sim" },
+    status: "completed",
     nextQuestion: null,
     progress: { answered: 1, total: 5 },
-    outcome: "EMERGENCY",
+    outcome: "REPORT_READY",
   };
   const storage = {
     get: vi.fn(async () => "session-1"),
@@ -19,7 +19,7 @@ test("retoma sessão salva pela API e mantém alerta de emergência como único 
   const api = { session: vi.fn(async () => emergency) } as unknown as Api;
   const patient = createPatient(api, storage);
   const state = await patient.resume();
-  expect(state).toEqual({ screen: "emergency", session: emergency });
+  expect(state).toEqual({ screen: "report", session: emergency });
   expect(storage.set).not.toHaveBeenCalled();
 });
 

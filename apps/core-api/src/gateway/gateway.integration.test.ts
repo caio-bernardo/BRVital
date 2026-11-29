@@ -79,7 +79,7 @@ describe.skipIf(process.env.RUN_INTEGRATION !== '1')('worker + PostgreSQL/PostGI
   it('emite quatro recursos, repete após perda de confirmação sem duplicar e cancela somente após confirmação externa', async () => {
     const f = await fixture();
     await processOutbox(app);
-    expect(await ticket(f.ticketId)).toMatchObject({ status: 'active', display_code: `DEMO-${f.ticketId.toUpperCase()}`, failure_reason: null });
+    expect(await ticket(f.ticketId)).toMatchObject({ status: 'active', display_code: expect.stringMatching(/^[A-Z]{3}\d{3}$/), failure_reason: null });
     const original = await ticket(f.ticketId);
     for (const type of ['Patient', 'Encounter', 'Observation', 'DocumentReference']) expect((await resources(type, f.key)).total).toBe(1);
     const document = (await resources('DocumentReference', f.key)).entry![0]!.resource;
@@ -103,19 +103,19 @@ describe.skipIf(process.env.RUN_INTEGRATION !== '1')('worker + PostgreSQL/PostGI
     expect((await resources('Encounter', f.key)).entry![0]!.resource.status).toBe('cancelled');
   });
 
-  it('não envia nada ao HAPI sem consentimento, após revogação ou diante de red flag', async () => {
+  it('não envia nada ao HAPI sem consentimento ou após revogação; sinal de alerta não impede a emissão', async () => {
     const absent = await fixture(false);
     const revoked = await fixture();
     await app.query('UPDATE identity.consent SET revoked_at=now() WHERE patient_id=$1', [revoked.patientId]);
     const critical = await fixture(true, ['alerta-sintetico']);
     await processOutbox(app);
-    for (const f of [absent, revoked, critical]) {
+    expect((await ticket(critical.ticketId)).status).toBe('active');
+    for (const f of [absent, revoked]) {
       expect((await ticket(f.ticketId)).status).toBe('failed');
       for (const type of ['Patient', 'Encounter', 'Observation', 'DocumentReference']) expect((await resources(type, f.key)).total).toBe(0);
     }
     expect((await ticket(absent.ticketId)).failure_reason).toBe('COMPARTILHAMENTO_NAO_AUTORIZADO');
     expect((await ticket(revoked.ticketId)).failure_reason).toBe('COMPARTILHAMENTO_NAO_AUTORIZADO');
-    expect((await ticket(critical.ticketId)).failure_reason).toBe('LAUDO_NAO_ELEGIVEL');
   });
 
   it('banco bloqueia alteração das trilhas inclusive pelo proprietário e mantém unicidade das senhas', async () => {

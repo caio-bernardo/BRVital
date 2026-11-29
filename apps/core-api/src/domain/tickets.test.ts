@@ -3,13 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { assertTicketTransition, checkTicketRequest } from './tickets.js';
 
 describe('estados da senha', () => {
-  it('bloqueia alarme e exige consentimento separado antes de emitir senha', () => {
+  it('exige consentimento separado antes de emitir senha', () => {
     const share = { purpose: 'share_with_facility', granted_at: '2026-11-01T10:00:00Z', revoked_at: null };
-    expect(() => checkTicketRequest({ redFlags: ['alarme_ficticio_a'] }, [share])).toThrow(/emergência.*192/);
-    expect(() => checkTicketRequest({ redFlags: [] }, [])).toThrow(/compartilhamento/);
-    expect(() => checkTicketRequest({ redFlags: [] }, [{ ...share, purpose: 'triage' }])).toThrow(/compartilhamento/);
-    expect(() => checkTicketRequest({ redFlags: [] }, [{ ...share, revoked_at: '2026-11-02T10:00:00Z' }])).toThrow(/compartilhamento/);
-    expect(() => checkTicketRequest({ redFlags: [] }, [share])).not.toThrow();
+    expect(() => checkTicketRequest([])).toThrow(/compartilhamento/);
+    expect(() => checkTicketRequest([{ ...share, purpose: 'triage' }])).toThrow(/compartilhamento/);
+    expect(() => checkTicketRequest([{ ...share, revoked_at: '2026-11-02T10:00:00Z' }])).toThrow(/compartilhamento/);
+    expect(() => checkTicketRequest([share])).not.toThrow();
   });
 
   it('permite somente as transições do RFC, inclusive rejeitando repetição e estados terminais', () => {

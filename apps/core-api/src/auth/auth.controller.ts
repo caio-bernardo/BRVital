@@ -6,10 +6,13 @@ import { validate } from '../validation.js';
 import { Public } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 
-@ApiTags('Acesso sintético')
+@ApiTags('Acesso')
 @Controller('auth')
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  @Public() @Post('guest')
+  @ApiOperation({ summary: 'Criar conta anônima do aparelho, sem celular' })
+  guest() { return this.auth.guest(); }
   @Public() @Post('otp')
   @ApiOperation({ summary: 'Solicitar OTP local; não envia SMS' })
   @ApiBody({ schema: { type: 'object', required: ['phone'], properties: { phone: { type: 'string', example: '+5511900000000' } } } })
@@ -21,6 +24,7 @@ export class AuthController {
     return this.auth.verifyOtp(value.challengeId, value.code);
   }
   @Public() @Post('development-staff') @HttpCode(200)
-  @ApiOperation({ summary: 'Credencial do triador fictício, somente instalação local isolada' })
-  staff() { return this.auth.developmentStaff(); }
+  @ApiOperation({ summary: 'Credencial local da equipe de triagem, somente instalação isolada' })
+  @ApiBody({ required: false, schema: { type: 'object', properties: { facilityId: { type: 'string', format: 'uuid' } } } })
+  staff(@Body() body: unknown) { return this.auth.developmentStaff(validate(z.object({ facilityId: z.uuid().optional() }), body ?? {}).facilityId); }
 }

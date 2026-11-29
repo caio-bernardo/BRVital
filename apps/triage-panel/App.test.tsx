@@ -9,15 +9,18 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-test("sem autenticação não consulta a fila e oferece acesso sintético explícito", () => {
-  const fetcher = vi.fn();
+test("sem autenticação não consulta a fila e oferece acesso local com escolha do hospital", async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify([{ facilityId: "santa-casa", name: "Santa Casa de Misericórdia de São Paulo", address: "", specialties: [], latitude: 0, longitude: 0 }])));
   vi.stubGlobal("fetch", fetcher);
   render(<App development />);
+  expect(screen.getByRole("img", { name: "BR Vital" })).toHaveProperty("src", expect.stringContaining("logo-brvital.png"));
   expect(
-    screen.getByRole("button", { name: "Entrar na demonstração sintética" }),
+    screen.getByRole("button", { name: "Entrar como equipe de triagem" }),
   ).toBeTruthy();
-  expect(screen.getByText(/sem validade clínica/)).toBeTruthy();
-  expect(fetcher).not.toHaveBeenCalled();
+  expect(await screen.findByRole("option", { name: "Santa Casa de Misericórdia de São Paulo" })).toBeTruthy();
+  expect(screen.queryByText(/sintétic|demonstração/i)).toBeNull();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/v1/facilities"), expect.anything());
 });
 
 test("registra classificação hospitalar apenas após confirmação da API", async () => {
@@ -34,15 +37,15 @@ test("registra classificação hospitalar apenas após confirmação da API", as
           {
             ticket: {
               id: "ticket-1",
-              displayCode: "DEMO-01",
+              displayCode: "KTR482",
               status: "active",
             },
             report: {
               id: "report-1",
               urgencyLevel: 3,
-              specialties: ["Clínica médica"],
-              explanation: ["Resposta sintética"],
-              rulesetVersion: "demo-1",
+              specialties: ["clinica-geral"],
+              explanation: ["Febre alta ou prolongada."],
+              rulesetVersion: "adulto-geral-0.3.0",
               contentHash: "abc",
               createdAt: "2026-11-11T12:00:00Z",
             },
@@ -53,7 +56,7 @@ test("registra classificação hospitalar apenas após confirmação da API", as
   );
   render(<App initialToken="staff-token" />);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Abrir laudo DEMO-01" }),
+    await screen.findByRole("button", { name: "Abrir laudo KTR482" }),
   );
   fireEvent.change(screen.getByLabelText("Classificação do hospital"), {
     target: { value: "2" },
@@ -97,15 +100,15 @@ test("registra a classificação escolhida no hospital e só então confirma o d
                 {
                   ticket: {
                     id: "ticket-2",
-                    displayCode: "DEMO-02",
+                    displayCode: "MBN017",
                     status: "active",
                   },
                   report: {
                     id: "report-2",
                     urgencyLevel: 4,
-                    specialties: ["Clínica médica"],
-                    explanation: ["Resposta sintética"],
-                    rulesetVersion: "demo-1",
+                    specialties: ["clinica-geral"],
+                    explanation: ["Febre alta ou prolongada."],
+                    rulesetVersion: "adulto-geral-0.3.0",
                     contentHash: "abc",
                     createdAt: "2026-11-11T12:00:00Z",
                   },
@@ -117,7 +120,7 @@ test("registra a classificação escolhida no hospital e só então confirma o d
   );
   render(<App initialToken="staff-token" />);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Abrir laudo DEMO-02" }),
+    await screen.findByRole("button", { name: "Abrir laudo MBN017" }),
   );
   fireEvent.change(screen.getByLabelText("Classificação do hospital"), {
     target: { value: "2" },

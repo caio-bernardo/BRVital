@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { assertSynthetic, encryptionKey } from './gateway/fhir.js';

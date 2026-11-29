@@ -28,7 +28,7 @@ export async function createApp(): Promise<INestApplication> {
   app.use((_request: unknown, response: { setHeader: (key: string, value: string) => void }, next: () => void) => {
     response.setHeader('Cache-Control', 'no-store'); response.setHeader('X-Content-Type-Options', 'nosniff'); response.setHeader('Referrer-Policy', 'no-referrer'); next();
   });
-  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('BRVital — demonstração sintética').setDescription('Sem validade clínica. API local; não integra fila hospitalar real.').setVersion('0.1.0').addBearerAuth().build());
+  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('BR Vital').setDescription('Pré-triagem, recomendação de hospital e senha remota. Protótipo: ainda não integra a fila de hospitais.').setVersion('0.1.0').addBearerAuth().build());
   describeApi(document);
   SwaggerModule.setup('docs', app, document, { jsonDocumentUrl: 'openapi.json' });
   return app;

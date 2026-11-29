@@ -14,7 +14,8 @@ const questionSchema = z.strictObject({
   when: conditionSchema.optional(),
 });
 const rulesSchema = z.strictObject({
-  version: z.string().regex(/^synthetic-\d+\.\d+\.\d+$/),
+  version: z.string().regex(/^[a-z]+(-[a-z]+)*-\d+\.\d+\.\d+$/),
+  // `synthetic: true` marca regras ainda sem aprovação do responsável clínico.
   synthetic: z.literal(true), disclaimer: text,
   baseUrgency: urgency, specialties: z.array(text).min(1),
   questions: z.array(questionSchema).min(1),
@@ -50,12 +51,12 @@ const rulesSchema = z.strictObject({
 export type Rules = z.infer<typeof rulesSchema> & { contentHash: string };
 
 // src/domain e dist/domain têm a mesma profundidade em relação à raiz do repositório.
-export const defaultRulesPath = fileURLToPath(new URL('../../../../rules/synthetic-0.1.0.yaml', import.meta.url));
+export const defaultRulesPath = fileURLToPath(new URL('../../../../rules/adulto-geral-0.3.0.yaml', import.meta.url));
 
 export interface Evaluation {
   nextQuestion: Question | null;
   progress: { answered: number; total: number };
-  outcome?: 'EMERGENCY' | 'REPORT_READY';
+  outcome?: 'REPORT_READY';
   urgencyLevel: Urgency;
   specialties: string[];
   redFlags: string[];
@@ -82,18 +83,18 @@ export function evaluate(rules: Rules, answers: Record<string, Answer>): Evaluat
     return condition.values.some(value => Array.isArray(answer) ? answer.includes(value) : answer === value);
   };
   const questions = rules.questions.filter(question => !question.when || matches(question.when));
-  // Alarmes são globais: nunca aguardar o preenchimento de outro ramo para interromper.
+  // Alarmes são globais: encerram as perguntas e levam direto ao laudo com urgência máxima (ADR 0003).
   const decisions = rules.decisions.filter(decision => (decision.redFlag || questions.some(question => question.id === decision.questionId)) && matches(decision));
   const redFlags = decisions.flatMap(decision => decision.redFlag ? [decision.redFlag] : []);
   const urgencyLevel = Math.min(rules.baseUrgency, ...decisions.flatMap(decision => decision.urgency === undefined ? [] : [decision.urgency])) as Urgency;
   const uncertain = questions.some(question => question.critical && (answers[question.id] === undefined || answers[question.id] === 'desconhecido'));
   const next = questions.find(question => answers[question.id] === undefined);
   const result: Evaluation = {
-    nextQuestion: next && !redFlags.length ? { id: next.id, text: next.text, critical: next.critical, options: next.options.map(option => ({ ...option })) } : null,
+    nextQuestion: next && !redFlags.length ? { id: next.id, text: next.text, critical: next.critical, multiple: next.multiple, options: next.options.map(option => ({ ...option })) } : null,
     progress: { answered: questions.filter(question => answers[question.id] !== undefined).length, total: questions.length },
-    ...(redFlags.length ? { outcome: 'EMERGENCY' as const } : !next ? { outcome: 'REPORT_READY' as const } : {}),
+    ...(redFlags.length || !next ? { outcome: 'REPORT_READY' as const } : {}),
     urgencyLevel: redFlags.length ? 1 : Math.max(1, urgencyLevel - (uncertain ? 1 : 0)) as Urgency,
-    specialties: redFlags.length ? [] : [...new Set([...rules.specialties, ...decisions.flatMap(decision => decision.specialties ?? [])])],
+    specialties: [...new Set([...rules.specialties, ...decisions.flatMap(decision => decision.specialties ?? [])])],
     redFlags, explanation: [...decisions.map(decision => decision.explanation), ...(uncertain && !redFlags.length ? ['Precaução: discriminador crítico ausente ou desconhecido; urgência elevada uma única vez.'] : [])],
     rulesetVersion: rules.version, contentHash: '', synthetic: true,
   };

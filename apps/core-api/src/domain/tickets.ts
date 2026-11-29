@@ -1,8 +1,7 @@
 import { consentGranted, type ConsentRecord } from './consent.js';
-import type { TicketStatus, TriageReport } from '@brvital/contracts';
+import type { TicketStatus } from '@brvital/contracts';
 
-export function checkTicketRequest(report: Pick<TriageReport, 'redFlags'>, consents: readonly ConsentRecord[]): void {
-  if (report.redFlags.length) throw new Error('Sinal de emergência: ligue 192; não emitir senha nem recomendar unidade.');
+export function checkTicketRequest(consents: readonly ConsentRecord[]): void {
   if (!consentGranted(consents, 'share_with_facility')) throw new Error('Consentimento de compartilhamento com a unidade é obrigatório.');
 }
 

@@ -9,8 +9,12 @@ const reservation = createServer();
 await new Promise((resolve) => reservation.listen(0, "127.0.0.1", resolve));
 const port = reservation.address().port;
 await new Promise((resolve) => reservation.close(resolve));
-const api = spawn(process.execPath, ["apps/core-api/dist/main.js"], {
-  env: { ...process.env, PORT: String(port) },
+const apiEnvironment = { ...process.env, PORT: String(port) };
+// Obriga o processo a encontrar .env sem herdar o modo carregado por este smoke.
+delete apiEnvironment.APP_MODE;
+const api = spawn(process.execPath, ["dist/main.js"], {
+  cwd: new URL("../apps/core-api/", import.meta.url),
+  env: apiEnvironment,
   stdio: "ignore",
 });
 try {

@@ -24,9 +24,10 @@ export class TriageService {
   async requireProfile(client: PoolClient, patientId: string) {
     const patient = await client.query('SELECT full_name_enc,birth_date_enc,cpf_enc,cns_enc FROM identity.patient WHERE id=$1 AND erased_at IS NULL FOR SHARE', [patientId]);
     const profile = patient.rows[0];
-    if (!profile?.full_name_enc || !profile.birth_date_enc || !(profile.cpf_enc || profile.cns_enc)) throw new ForbiddenException('Complete seu cadastro antes da pré-triagem.');
+    if (!profile?.full_name_enc) throw new ForbiddenException('Informe seu nome antes da pré-triagem.');
+    // Nascimento é opcional (ADR 0003); a idade vem da declaração no consentimento de triagem.
     const adult = new Date(); adult.setUTCFullYear(adult.getUTCFullYear() - 18);
-    if (new Date(open(profile.birth_date_enc, this.db.config)) > adult) throw new ForbiddenException('Demonstração somente para adultos.');
+    if (profile.birth_date_enc && new Date(open(profile.birth_date_enc, this.db.config)) > adult) throw new ForbiddenException('A pré-triagem atende somente adultos.');
   }
   private async view(row: SessionRow): Promise<Session> {
     const result = evaluate(await this.getRules(), row.answers);
@@ -64,13 +65,13 @@ export class TriageService {
       answers[questionId] = value;
       let evaluation;
       try { evaluation = evaluate(rules, answers); } catch { throw new BadRequestException('Opção ou pergunta inválida.'); }
-      const status = evaluation.outcome === 'EMERGENCY' ? 'emergency' : evaluation.outcome === 'REPORT_READY' ? 'completed' : 'in_progress';
+      const status = evaluation.outcome ? 'completed' : 'in_progress';
       await client.query('UPDATE clinical.triage_session SET answers=$2,status=$3 WHERE id=$1', [id, answers, status]);
       if (evaluation.outcome) {
         await client.query(`INSERT INTO clinical.triage_report(id,session_id,urgency_level,specialties,red_flags,explanation,ruleset_version,content_hash)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [uuid(), id, evaluation.urgencyLevel, evaluation.specialties, evaluation.redFlags, JSON.stringify(evaluation.explanation), evaluation.rulesetVersion, Buffer.from(evaluation.contentHash, 'hex')]);
       }
-      await audit(client, `patient:${patientId}`, evaluation.outcome === 'EMERGENCY' ? 'triage.emergency' : evaluation.outcome ? 'triage.report_created' : 'triage.answer_saved', `session:${id}`);
+      await audit(client, `patient:${patientId}`, evaluation.outcome ? 'triage.report_created' : 'triage.answer_saved', `session:${id}`);
       return this.view({ ...row, answers, status });
     });
   }

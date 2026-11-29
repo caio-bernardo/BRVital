@@ -16,9 +16,9 @@ export class AuthService {
     this.secret = new TextEncoder().encode(db.config.JWT_SECRET);
     this.jwks = db.config.COGNITO_ISSUER ? createRemoteJWKSet(new URL(`${db.config.COGNITO_ISSUER}/.well-known/jwks.json`)) : null;
   }
-  async issue(actor: Actor): Promise<string> {
+  async issue(actor: Actor, expiresIn = '1h'): Promise<string> {
     return new SignJWT({ role: actor.role, ...(actor.facilityId ? { facilityId: actor.facilityId } : {}) })
-      .setProtectedHeader({ alg: 'HS256' }).setIssuer('brvital-synthetic').setAudience('brvital-local').setSubject(actor.id).setIssuedAt().setExpirationTime('1h').sign(this.secret);
+      .setProtectedHeader({ alg: 'HS256' }).setIssuer('brvital-synthetic').setAudience('brvital-local').setSubject(actor.id).setIssuedAt().setExpirationTime(expiresIn).sign(this.secret);
   }
   async authenticate(header?: string): Promise<Actor> {
     if (!header?.startsWith('Bearer ') || header.length > 10000) throw new UnauthorizedException('Entre novamente.');
@@ -81,9 +81,19 @@ export class AuthService {
     if (!patientId) throw new UnauthorizedException('Código inválido, expirado ou já utilizado.');
     return { patientId, accessToken: await this.issue({ id: patientId, role: 'patient' }) };
   }
-  async developmentStaff() {
-    if (this.db.config.LOCAL_STAFF_ENABLED !== 'true') throw new BadRequestException('Acesso sintético do triador desabilitado.');
-    const facilityId = '019b0000-0000-7000-8000-000000000001';
-    return { accessToken: await this.issue({ id: 'synthetic-triador', role: 'staff', facilityId }) };
+  /** Acesso sem celular (ADR 0003): conta anônima presa ao aparelho; sem telefone, não há retomada em outro dispositivo. */
+  async guest() {
+    const patientId = uuid();
+    await this.db.transaction(async client => {
+      await client.query('INSERT INTO identity.patient(id,phone_hmac) VALUES($1,$2)', [patientId, digest(`guest:${patientId}`, this.db.config)]);
+      await audit(client, `patient:${patientId}`, 'auth.guest', `patient:${patientId}`);
+    });
+    return { patientId, accessToken: await this.issue({ id: patientId, role: 'patient' }, '30d') };
+  }
+  async developmentStaff(facilityId = '019b0000-0000-7000-8000-000000000001') {
+    if (this.db.config.LOCAL_STAFF_ENABLED !== 'true') throw new BadRequestException('Acesso local da equipe de triagem desabilitado.');
+    const facility = await this.db.pool.query('SELECT id FROM network.facility WHERE id=$1 AND synthetic', [facilityId]);
+    if (!facility.rowCount) throw new BadRequestException('Unidade não encontrada.');
+    return { accessToken: await this.issue({ id: 'equipe-local', role: 'staff', facilityId }) };
   }
 }

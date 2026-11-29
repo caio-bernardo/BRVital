@@ -10,7 +10,7 @@ As migrações são transacionais, serializadas por advisory lock e verificadas 
 
 O PostgreSQL usa volume persistente. O HAPI usa o H2 padrão dentro do container: reiniciar preserva os recursos, mas recriar/remover o container os perde. Não remova o HAPI se precisar manter referências de demonstrações anteriores; perda externa é tratada como falha, nunca como cancelamento confirmado.
 
-O seed idempotente cria apenas a clínica fictícia `019b0000-0000-7000-8000-000000000001`, em São Paulo, com cinco especialidades 24h (`{"alwaysOpen":true}`): `clinica_demonstrativa`, `especialidade_demonstrativa_a`, `especialidade_demonstrativa_b`, `especialidade_demonstrativa_f` (compatíveis com as regras sintéticas) e `clinica-geral` (mantida para os testes existentes do gateway). Reexecutar o seed acrescenta os vínculos ausentes, sem duplicar a unidade ou remover especialidades. Não cria PII nem pacientes. `queue_size` e `avg_wait_min` permanecem nulos: HAPI não conhece filas reais.
+O seed idempotente cadastra seis hospitais de São Paulo (ids `019b0000-0000-7000-8000-000000000001` a `…0006`) com nome, endereço e coordenadas reais do OpenStreetMap. Todos ficam `synthetic=true` e apontam para o HAPI local: nenhuma senha chega a um hospital. CNPJ não é inventado (`nao-informado`) e as especialidades por unidade são ilustrativas, sempre 24h (`{"alwaysOpen":true}`). Reexecutar o seed atualiza nome e endereço, acrescenta vínculos ausentes e remove especialidades antigas dessas seis unidades. Não cria PII nem pacientes. `queue_size` e `avg_wait_min` permanecem nulos: HAPI não conhece filas reais.
 
 ## Contrato com a API
 

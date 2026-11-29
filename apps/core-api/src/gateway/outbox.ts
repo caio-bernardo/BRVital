@@ -99,7 +99,7 @@ export async function processOutbox(pool: Pool, options: OutboxOptions = {}): Pr
             ticket.status = 'sent';
           }
           if (!ticket.synthetic || ticket.connector_kind !== 'fhir_r4' || !ticket.accepts_remote_tickets) throw new GatewayError('UNIDADE_SINTETICA_INDISPONIVEL');
-          if (ticket.red_flags.length || ticket.urgency_level === 1 || ticket.report_patient_id !== ticket.patient_id) throw new GatewayError('LAUDO_NAO_ELEGIVEL');
+          if (ticket.report_patient_id !== ticket.patient_id) throw new GatewayError('LAUDO_NAO_ELEGIVEL');
           // Serializa revogação/anonimização com o envio, inclusive nas novas tentativas.
           const patient = await client.query('SELECT id FROM identity.patient WHERE id = $1 AND erased_at IS NULL FOR SHARE', [ticket.patient_id]);
           const consent = await client.query(`SELECT id FROM identity.consent

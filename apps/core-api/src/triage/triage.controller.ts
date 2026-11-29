@@ -7,7 +7,7 @@ import type { Actor } from '../auth/auth.service.js';
 import { validate, idSchema } from '../validation.js';
 import { TriageService } from './triage.service.js';
 
-@ApiTags('Pré-triagem sintética') @ApiBearerAuth()
+@ApiTags('Pré-triagem') @ApiBearerAuth()
 @Controller('triage-sessions')
 export class TriageController {
   constructor(@Inject(TriageService) private readonly triage: TriageService) {}

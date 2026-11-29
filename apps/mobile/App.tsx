@@ -1,17 +1,17 @@
 import { useFonts } from "expo-font";
-import { BodoniModa_500Medium } from "@expo-google-fonts/bodoni-moda/500Medium";
-import { BodoniModa_700Bold } from "@expo-google-fonts/bodoni-moda/700Bold";
+import { BricolageGrotesque_600SemiBold } from "@expo-google-fonts/bricolage-grotesque/600SemiBold";
+import { BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque/700Bold";
 import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
 import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
 import { StatusBar } from "expo-status-bar";
-import { Linking, SafeAreaView, View } from "react-native";
+import { SafeAreaView, View } from "react-native";
 import { PatientApp } from "./PatientApp";
-import { Button, Copy, styles } from "./ui";
+import { Copy, styles } from "./ui";
 
 export default function App() {
   const [loaded, error] = useFonts({
-    BodoniModa_500Medium,
-    BodoniModa_700Bold,
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_700Bold,
     Figtree_400Regular,
     Figtree_600SemiBold,
   });
@@ -21,16 +21,8 @@ export default function App() {
       {loaded || error ? (
         <PatientApp />
       ) : (
-        <View style={[styles.column, { padding: 20 }]}>
+        <View style={[styles.column, { padding: 20, gap: 12 }]}>
           <Copy>Carregando BR Vital…</Copy>
-          <Button
-            danger
-            onPress={() => {
-              void Linking.openURL("tel:192");
-            }}
-          >
-            Emergência · ligar 192
-          </Button>
         </View>
       )}
     </SafeAreaView>
