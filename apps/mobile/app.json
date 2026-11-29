@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "BR Vital",
+    "slug": "brvital",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O BR Vital usa sua localização aproximada para indicar os hospitais mais próximos."
+        }
+      ]
+    ],
+    "web": { "bundler": "metro", "output": "single", "name": "BR Vital" },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "br.com.brvital.app"
+    },
+    "android": { "package": "br.com.brvital.app" }
+  }
+}

@@ -1,0 +1,231 @@
+version: adulto-geral-0.3.0
+# Marcador interno: regras ainda sem validação e aprovação de responsável clínico.
+synthetic: true
+disclaimer: >-
+  Pré-triagem orientativa, não é diagnóstico.
+  A classificação feita pelo hospital sempre prevalece.
+baseUrgency: 5
+specialties: [clinica-geral]
+questions:
+  - id: sex
+    text: Qual é o seu sexo?
+    critical: false
+    options:
+      - { value: feminino, label: Feminino }
+      - { value: masculino, label: Masculino }
+      - { value: nao_informado, label: Prefiro não informar }
+  - id: comorbidities
+    text: Você tem alguma destas condições de saúde?
+    critical: false
+    multiple: true
+    options:
+      - { value: nenhuma, label: Nenhuma }
+      - { value: hipertensao, label: Pressão alta }
+      - { value: diabetes, label: Diabetes }
+      - { value: doenca_cardiaca, label: Doença do coração }
+      - { value: doenca_respiratoria, label: Asma ou outra doença respiratória }
+      - { value: gestante, label: Estou grávida }
+      - { value: desconhecido, label: Não sei }
+  - id: pain
+    text: Você está com dor?
+    critical: false
+    options:
+      - { value: nao, label: Não }
+      - { value: pouca, label: "Sim, pouca" }
+      - { value: muita, label: "Sim, muita" }
+  - id: complaint
+    text: Qual é o principal motivo da sua procura?
+    critical: false
+    options:
+      - { value: dor_peito, label: Dor no peito }
+      - { value: falta_ar, label: Falta de ar }
+      - { value: febre, label: Febre }
+      - { value: dor_abdominal, label: Dor na barriga }
+      - { value: dor_cabeca, label: Dor de cabeça }
+      - { value: trauma, label: Queda ou ferimento }
+  - id: alerta_peito
+    text: A dor no peito se espalha para o braço, as costas ou o queixo, ou vem com suor frio?
+    critical: true
+    when: { questionId: complaint, values: [dor_peito] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: peito_recente
+    text: A dor no peito começou nas últimas 12 horas?
+    critical: true
+    when: { questionId: complaint, values: [dor_peito] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: alerta_respiracao
+    text: Seus lábios estão arroxeados ou você não consegue completar uma frase por falta de ar?
+    critical: true
+    when: { questionId: complaint, values: [falta_ar] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: ar_repouso
+    text: A falta de ar aparece mesmo quando você está em repouso?
+    critical: true
+    when: { questionId: complaint, values: [falta_ar] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: alerta_febre
+    text: A febre vem com confusão mental, rigidez na nuca ou manchas roxas na pele?
+    critical: true
+    when: { questionId: complaint, values: [febre] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: febre_alta
+    text: A temperatura passou de 39 °C ou a febre já dura mais de três dias?
+    critical: true
+    when: { questionId: complaint, values: [febre] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: alerta_abdome
+    text: A barriga está dura ao toque, ou houve vômito ou fezes com sangue?
+    critical: true
+    when: { questionId: complaint, values: [dor_abdominal] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: abdome_vomitos
+    text: Você vomitou várias vezes hoje e não consegue manter líquidos?
+    critical: true
+    when: { questionId: complaint, values: [dor_abdominal] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: alerta_cabeca
+    text: A dor de cabeça começou de repente e é a pior da sua vida, ou veio com fraqueza em um lado do corpo ou dificuldade para falar?
+    critical: true
+    when: { questionId: complaint, values: [dor_cabeca] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: cabeca_visao
+    text: A dor de cabeça vem com vômitos ou alteração da visão?
+    critical: true
+    when: { questionId: complaint, values: [dor_cabeca] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: alerta_trauma
+    text: Há sangramento que não para com pressão, ou você desmaiou depois da pancada?
+    critical: true
+    when: { questionId: complaint, values: [trauma] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+  - id: trauma_movimento
+    text: Há deformidade visível, ou você não consegue mover ou apoiar a parte machucada?
+    critical: true
+    when: { questionId: complaint, values: [trauma] }
+    options:
+      - { value: sim, label: Sim }
+      - { value: nao, label: Não }
+      - { value: desconhecido, label: Não sei }
+decisions:
+  - questionId: comorbidities
+    values: [hipertensao, diabetes, doenca_cardiaca, doenca_respiratoria, gestante]
+    urgency: 4
+    explanation: Condição de saúde informada pede avaliação com mais atenção.
+  - questionId: pain
+    values: [pouca]
+    urgency: 4
+    explanation: Dor leve informada.
+  - questionId: pain
+    values: [muita]
+    urgency: 3
+    explanation: Dor intensa informada.
+  - questionId: complaint
+    values: [dor_peito]
+    specialties: [cardiologia]
+    explanation: Dor no peito é avaliada pela cardiologia.
+  - questionId: complaint
+    values: [falta_ar]
+    specialties: [pneumologia]
+    explanation: Falta de ar é avaliada pela pneumologia.
+  - questionId: complaint
+    values: [febre]
+    explanation: Febre é avaliada pela clínica geral.
+  - questionId: complaint
+    values: [dor_abdominal]
+    specialties: [cirurgia-geral]
+    explanation: Dor na barriga pode precisar de avaliação da cirurgia geral.
+  - questionId: complaint
+    values: [dor_cabeca]
+    specialties: [neurologia]
+    explanation: Dor de cabeça é avaliada pela neurologia.
+  - questionId: complaint
+    values: [trauma]
+    specialties: [ortopedia]
+    explanation: Queda ou ferimento é avaliado pela ortopedia.
+  - questionId: alerta_peito
+    values: [sim]
+    redFlag: dor_peito_irradiada
+    urgency: 1
+    explanation: Dor no peito que se espalha ou vem com suor frio é sinal de alerta.
+  - questionId: peito_recente
+    values: [sim]
+    urgency: 2
+    explanation: Dor no peito de início recente.
+  - questionId: alerta_respiracao
+    values: [sim]
+    redFlag: insuficiencia_respiratoria
+    urgency: 1
+    explanation: Lábios arroxeados ou fala interrompida pela falta de ar são sinais de alerta.
+  - questionId: ar_repouso
+    values: [sim]
+    urgency: 2
+    explanation: Falta de ar em repouso.
+  - questionId: alerta_febre
+    values: [sim]
+    redFlag: febre_com_sinais_neurologicos
+    urgency: 1
+    explanation: Febre com confusão, rigidez na nuca ou manchas roxas é sinal de alerta.
+  - questionId: febre_alta
+    values: [sim]
+    urgency: 3
+    explanation: Febre alta ou prolongada.
+  - questionId: alerta_abdome
+    values: [sim]
+    redFlag: abdome_agudo_ou_sangramento
+    urgency: 1
+    explanation: Barriga dura ou sangramento digestivo é sinal de alerta.
+  - questionId: abdome_vomitos
+    values: [sim]
+    urgency: 3
+    explanation: Vômitos repetidos sem conseguir manter líquidos.
+  - questionId: alerta_cabeca
+    values: [sim]
+    redFlag: cefaleia_subita_ou_deficit
+    urgency: 1
+    explanation: Dor de cabeça súbita e muito forte, fraqueza de um lado ou dificuldade para falar são sinais de alerta.
+  - questionId: cabeca_visao
+    values: [sim]
+    urgency: 3
+    explanation: Dor de cabeça com vômitos ou alteração da visão.
+  - questionId: alerta_trauma
+    values: [sim]
+    redFlag: hemorragia_ou_perda_de_consciencia
+    urgency: 1
+    explanation: Sangramento que não para ou desmaio depois da pancada é sinal de alerta.
+  - questionId: trauma_movimento
+    values: [sim]
+    urgency: 3
+    explanation: Deformidade ou incapacidade de mover a parte machucada.

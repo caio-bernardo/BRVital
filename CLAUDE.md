@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Pre-implementation. The repo currently holds only `README.md` and `RFC.md` (in Portuguese). There is no source code, build, lint, or test tooling yet — do not invent commands. `RFC.md` (v0.2.0, MDP scope) is the source of truth for what to build; read the relevant section before implementing anything. Write code comments, docs and user-facing text in Brazilian Portuguese unless told otherwise.
+Alfa local apresentável (ADR 0003) implementada em workspaces npm: `apps/core-api`, `apps/mobile`, `apps/triage-panel` e `packages/contracts`. Consulte `README.md` para comandos reais de setup, build, lint e testes; `TASKS.md` registra pendências. API e gateway bloqueiam produção; HAPI não representa uma fila hospitalar real: os hospitais do seed têm nome e endereço reais, mas nenhuma senha chega a eles. `RFC.md` (v0.2.0, escopo MDP) continua sendo a fonte de verdade: leia a seção relevante antes de implementar. Escreva comentários, documentação e textos da interface em português brasileiro, salvo orientação contrária.
 
 BRVital: app for symptom pre-triage (rule-based, per clinical protocol), hospital recommendation, and remote queue ticket (senha) issuance written into a real hospital HIS via HL7 FHIR.
 
@@ -18,10 +18,11 @@ BRVital: app for symptom pre-triage (rule-based, per clinical protocol), hospita
 
 ## Invariants to preserve
 
-- **Triage urgency comes only from deterministic rules** in versioned YAML files (no ML/LLM in the MVP). Missing/doubtful answer on a critical discriminator raises urgency one level; any red flag stops the flow and shows the 192 emergency screen (no ticket, no recommendation).
+- **Triage urgency comes only from deterministic rules** in versioned YAML files (no ML/LLM in the MVP). Missing/doubtful answer on a critical discriminator raises urgency one level. Per ADR 0003 (deviation from RFC US-03), a red flag ends the questionnaire with an urgency-1 report and the flow continues to recommendation and ticket; the result shows a "ligue 192" link. The rules in `rules/adulto-geral-0.3.0.yaml` are not clinically approved (`synthetic: true`).
 - **`clinical.triage_report` is immutable** (no UPDATE/DELETE via trigger + permissions) and stores ruleset version + SHA-256 content hash. Reprocessing creates a new report. `ops.ticket_event` and `ops.audit_log` are append-only.
 - **Idempotency lives in the DB**: unique `idempotency_key` and a partial unique index allowing one active ticket (`requested|sent|active`) per patient.
 - **Ticket states**: `requested → sent → active`; `sent → rejected|failed`; `active → attended|no_show|expired|cancelled`. Never fail silently; on failure offer the next facility.
+- **Access**: per ADR 0003 (deviation from RFC US-01) the app signs in with an anonymous per-device account (`POST /v1/auth/guest`); OTP endpoints remain but are unused by the app.
 - **Privacy**: PII only in `identity`; nothing is sent to the HIS before the patient picks a facility and has granted the separate `share_with_facility` consent; logs must contain no personal data; secrets only in Secrets Manager.
 - Hospital's own triage classification always prevails and is recorded in `ops.outcome`.
 - Out of scope for the MVP: diagnosis, ML/LLM, pediatrics (adults only), saved health profile, HL7 v2 (unless the pilot HIS requires it), anything outside São Paulo. See RFC Appendix D before adding such features.
@@ -30,7 +31,7 @@ BRVital: app for symptom pre-triage (rule-based, per clinical protocol), hospita
 
 - TDD in domain modules (triage, ticket, consent), ≥80% coverage there; integration tests against a HAPI FHIR server for anything touching the gateway.
 - Changing clinical rules requires a version bump, updated test cases, and clinical-owner approval. Rule test cases must cover 100% of red flags.
-- Record an ADR for architecture decisions; keep OpenAPI updated; WCAG 2.1 AA on UI (urgency shown in color *and* text).
+- Record an ADR for architecture decisions; keep OpenAPI updated; WCAG 2.1 AA on UI (urgency shown in color _and_ text).
 
 ## Repo tooling
 

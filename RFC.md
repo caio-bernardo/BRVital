@@ -78,6 +78,7 @@ O MDP está pronto quando um paciente adulto, em um hospital piloto real, relata
 **US-01 · Acesso e consentimento.** Como paciente, quero entrar com meu celular e controlar o que é compartilhado, para usar o app com segurança.
 
 - Dado um número válido, quando confirmo o código OTP, então a conta é criada ou retomada.
+- _Alfa apresentável: o app usa conta anônima por aparelho, sem celular. Ver [ADR 0003](docs/adr/0003-mvp-apresentavel.md)._
 - Os consentimentos de triagem e de compartilhamento com o hospital são pedidos separadamente, em linguagem clara; recusar o segundo não impede a pré-triagem.
 - Posso revogar qualquer consentimento nas configurações.
 
@@ -92,6 +93,7 @@ O MDP está pronto quando um paciente adulto, em um hospital piloto real, relata
 - Ao marcar um sinal de alarme, o fluxo para e mostra a tela de emergência com botão de ligação ao 192.
 - Nenhuma senha é emitida nem recomendação exibida nesse caso.
 - 100% dos sinais de alarme do protocolo acionam a tela (teste automatizado).
+- _Alfa apresentável: o alerta gera laudo de urgência 1 e o fluxo segue para hospital e senha, sem tela de bloqueio. Ver [ADR 0003](docs/adr/0003-mvp-apresentavel.md)._
 
 **US-04 · Laudo de pré-triagem.** Como paciente, quero ver um resumo do meu quadro e do nível de urgência, para entender por que fui direcionado.
 
